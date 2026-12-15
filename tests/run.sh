@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# Только файлы в mktemp. Никогда не используем локальный конфиг пользователя.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+for script in install.sh lib/*.sh tools/*.sh tests/*.sh; do bash -n "$script"; done
+shellcheck install.sh lib/*.sh tools/*.sh tests/*.sh
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cp -r lib tools install.sh templates "$tmp/"
+mkdir "$tmp/config"
+cp config/*.example "$tmp/config/"
+cp tests/prompts.sh "$tmp/"
+cd "$tmp"
+export BASE=$tmp WORK=$tmp
+for lib in lib/*.sh; do
+    # shellcheck disable=SC1090
+    source "$lib"
+done
+reject() {
+    if ( "$@" ) >/dev/null 2>&1; then echo "Ожидался отказ: $*"; exit 1; fi
+}
+# Проверяем только чтение ответа, без обращения к устройствам.
+confirm_erase /dev/test <<<"ERASE /dev/test" >/dev/null
+confirm_erase /dev/test <<<$'ERASE\nERASE /dev/test' >/dev/null
+reject confirm_erase /dev/test <<<"ERASE"
+reject confirm_erase /dev/test <<<""
+reject confirm_erase /dev/test <<<$'ERASE /dev/other\nERASE /dev/test'
+./install.sh --help
+./install.sh --dry-run
+reject ./install.sh --invalid
+reject ./install.sh --non-interactive
+reject ./install.sh --non-interactive --erase /dev/test --diskseq wrong
+reject ./install.sh --password NOT_A_PASSWORD
+bash prompts.sh
+reject ./install.sh
+reject ./install.sh --configure-network
+reject ./install.sh --validate
+reject ./install.sh --repair-initramfs
+# shellcheck disable=SC2016
+printf 'TARGET_DEVICE=$(touch BAD)\n' >config/install.conf
+reject ./install.sh --dry-run
+[[ ! -e BAD ]]
+rm config/install.conf
+load_settings
+[[ $(partition_path /dev/sdb 1) == /dev/sdb1 && $(partition_path /dev/mmcblk0 2) == /dev/mmcblk0p2 &&
+   $(partition_path /dev/nvme0n1 1) == /dev/nvme0n1p1 ]]
+ROOT_ID=abc12345-02 BOOT_ID=abc12345-01
+export ROOT_ID BOOT_ID
+render fstab | grep -q 'PARTUUID=abc12345-01 /boot/firmware'
+[[ $(render cmdline.txt | wc -l) == 1 ]]
+render cmdline.txt | grep -q 'root=PARTUUID=abc12345-02 '
+NETWORK_MODE=dhcp
+check_network
+profile | grep -Fxq method=auto
+NETWORK_MODE=static
+IP_ADDRESS=192.0.2.10/24 GATEWAY=192.0.2.1 DNS_SERVERS='192.0.2.2 192.0.2.3'
+export NETWORK_MODE IP_ADDRESS GATEWAY DNS_SERVERS
+check_network
+profile | grep -Fxq 'dns=192.0.2.2;192.0.2.3;'
+for bad in 192.0.2.255/24 192.0.2.0/24 192.0.2.1/24 192.0.2.8/33 192.0.2.8 192.0.2.999/24; do
+    IP_ADDRESS=$bad reject check_network
+done
+GATEWAY=198.51.100.1 reject check_network
+DNS_SERVERS=1.2.3.400 reject check_network
+SEARCH_DOMAIN='a..b' reject check_network
+NETWORK_MODE=other reject check_network
+ASTRA_KEYRING=$tmp/key
+export ASTRA_KEYRING
+echo test >key
+echo 'deb https://example.invalid/ 4.8_arm main contrib' >config/repositories.list
+read_repos
+[[ $SOURCES == *signed-by=* && $COMPONENTS == main,contrib ]]
+# Наличие файла со штатными комментариями Astra допустимо, записи запрещены.
+ROOT=$tmp
+parts=$ROOT/etc/apt/sources.list.d
+mkdir -p "$parts"
+printf '%s' "$SOURCES" >"$ROOT/etc/apt/sources.list"
+check_sources
+printf '%s\n' '#deb https://example.invalid/ 4.8_arm-hotfix-main main' '   # комментарий' '' >"$parts/astra-hotfix.list"
+touch "$parts/empty.sources"
+check_sources
+echo '  deb https://example.invalid/ 4.8_arm main' >>"$parts/astra-hotfix.list"
+reject check_sources
+: >"$parts/astra-hotfix.list"
+printf 'Types: deb\nURIs: https://example.invalid/\n' >"$parts/empty.sources"
+reject check_sources
+echo 'deb [trusted=yes] https://example.invalid/ 4.8_arm main' >config/repositories.list
+reject read_repos
+echo 'deb https://example.invalid/ bookworm main' >config/repositories.list
+reject read_repos
+cat >test.dts <<'DTS'
+/dts-v1/;
+/ {
+    compatible = "raspberrypi,4-model-b", "brcm,bcm2711";
+    aliases { serial0 = &uart; };
+    soc {
+        uart: serial { compatible = "arm,pl011"; };
+        mmc { compatible = "brcm,bcm2711-emmc2"; };
+        ethernet { compatible = "brcm,bcm2711-genet-v5"; };
+        hdmi { compatible = "brcm,bcm2711-hdmi0"; status = "disabled"; };
+    };
+};
+DTS
+dtc -I dts -O dtb -o test.dtb test.dts
+tree_report test.dtb >out
+grep -Fq 'serial0 -> /soc/serial' out
+grep -Fq 'hdmi0 status=disabled' out
+ROOT=$tmp KVER=test
+export ROOT KVER
+mkdir boot
+printf '%056dARM\x64' 0 >boot/vmlinuz-test
+kernel_image
+gzip -c Image >boot/vmlinuz-test
+kernel_image
+# Восстановление в тестовом каталоге из локального синтетического DEB.
+mkdir -p fixture/{DEBIAN,boot} var/lib/dpkg fat
+cat >fixture/DEBIAN/control <<'PKG'
+Package: linux-image-test
+Version: 1.0
+Architecture: arm64
+Maintainer: Test <test@example.invalid>
+Description: synthetic image
+PKG
+{ echo 'Status: install ok installed'; cat fixture/DEBIAN/control; } >var/lib/dpkg/status
+mv boot/vmlinuz-test fixture/boot/
+cp Image fat/kernel8.img
+dpkg-deb --build fixture test.deb
+export KERNEL_DEB=$tmp/test.deb FW=$tmp/fat
+KERNEL_DEB_HASH=$(sha256sum test.deb | cut -d' ' -f1)
+export KERNEL_DEB_HASH
+prepare_repair_kernel
+cmp "$REPAIR_SRC" fixture/boot/vmlinuz-test
+[[ ! -e boot/vmlinuz-test ]]
+echo mismatch >fat/kernel8.img
+reject prepare_repair_kernel
+echo garbage >boot/vmlinuz-test
+reject kernel_image
+(
+    load_settings
+    ROOT=$tmp/ntp-test
+    export NTP_SERVER=192.0.2.1
+    check_network
+    configure_ntp
+    configure_ntp
+    file=$ROOT/etc/systemd/timesyncd.conf.d/90-rpi.conf
+    printf '[Time]\nNTP=\nNTP=192.0.2.1\n' | cmp - "$file"
+    NTP_SERVER=192.0.2.256
+    reject check_network
+    NTP_SERVER=''
+    configure_ntp
+    [[ ! -e $file ]]
+)
+# Проверяем всю цепочку подготовки файлов без карты и привилегий.
+(
+    ROOT=$tmp/stage
+    FW=$ROOT/boot/firmware
+    mkdir -p "$FW"
+    cursor_config install
+    cursor_config verify
+    cursor=$ROOT/etc/X11/xorg.conf.d/41-rpi-vc4-cursor.conf
+    grep -Fq 'Option "SWcursor" "true"' "$cursor"
+    grep -Fq 'Driver "modesetting"' "$cursor"
+    echo changed >>"$cursor"
+    reject cursor_config verify
+    cursor_config install
+    cursor_config verify
+    cp templates/config.txt "$FW/"
+    for file in start4.elf fixup4.dat kernel8.img initrd.img bcm2711-rpi-4-b.dtb; do
+        echo test >"$FW/$file"
+    done
+    # Неизвестные прошивки отбрасываются до записи на SD.
+    reject tools/build-fixup.sh "$FW" --output "$tmp/new.dat"
+    [[ ! -e $tmp/new.dat ]]
+    reject tools/build-fixup.sh "$FW" --output "$FW/fixup4.dat"
+    grep -Fxq test "$FW/fixup4.dat"
+    FW=$tmp/target-fat
+    mkdir "$FW"
+    copy_boot_files
+    diff -r "$ROOT/boot/firmware" "$FW"
+    for line in start_file=start4.elf fixup_file=fixup4.dat gpu_mem=64 disable_fw_kms_setup=1; do
+        grep -Fxq "$line" "$FW/config.txt"
+    done
+    ! grep -Eq '(^| )(video|modprobe.blacklist|module_blacklist)=' templates/cmdline.txt || exit 1
+    tree_report test.dtb >out
+    reject check_display_tree
+    CFG=$tmp/test-config
+    export CFG
+    printf '%s\n' CONFIG_CMA=y CONFIG_DMA_CMA=y CONFIG_DRM_VC4=y CONFIG_DRM_V3D=y >"$CFG"
+    # shellcheck disable=SC2317,SC2329 # graphics_drivers вызывает подмену chroot
+    inside() { printf '%s\n' "${rules:-}"; }
+    graphics_drivers
+    rules='blacklist vc4' reject graphics_drivers
+    rules='blacklist v3d' reject graphics_drivers
+)
+echo 'Тесты пройдены'

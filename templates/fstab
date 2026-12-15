@@ -1,0 +1,2 @@
+PARTUUID=@ROOT@ / ext4 defaults 0 1
+PARTUUID=@BOOT@ /boot/firmware vfat defaults,umask=0077 0 2

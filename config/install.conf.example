@@ -1,0 +1,32 @@
+TARGET_DEVICE=""
+TARGET_HOSTNAME="astra-rpi4"
+TARGET_USER="sa"
+TARGET_ARCH="arm64"
+TARGET_RELEASE="4.8_arm"
+BOOT_SIZE_MIB="1024"
+INSTALL_DESKTOP="yes"
+INSTALL_SSH="yes"
+DEFAULT_TARGET="multi-user.target"
+KERNEL_VERSION="auto"
+UART_CONSOLE="ttyS1"
+SSH_PUBLIC_KEY=""
+ALLOW_EXTERNAL_FIRMWARE="no"
+
+# Доверенный бинарный keyring Astra и каталоги штатного debootstrap.
+ASTRA_KEYRING="/usr/share/keyrings/astra-archive.gpg"
+BOOTSTRAP_BIN="/usr/sbin/debootstrap"
+BOOTSTRAP_DIR="/usr/share/debootstrap"
+# Заполнить после аудита DEB. Списки разделяются пробелами.
+KERNEL_PACKAGE="linux-image-latest-generic"
+PARSEC_PACKAGES="parsec"
+FIRMWARE_PACKAGES="linux-firmware-raspi"
+FLY_PACKAGES="fly-all-main xorg-all-main fly-wm fly-dm"
+ADMIN_GROUPS="sudo astra-admin"
+TIME_PACKAGE="systemd-timesyncd"
+TIME_SERVICE="systemd-timesyncd"
+
+# Необязательный локальный DEB для восстановления без сети.
+BUSYBOX_DEB=""
+# Для возврата отсутствующего vmlinuz — проверенный пакет linux-image и его SHA256.
+KERNEL_DEB=""
+KERNEL_DEB_HASH=""

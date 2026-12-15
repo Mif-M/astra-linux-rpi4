@@ -1,0 +1,10 @@
+[all]
+arm_64bit=1
+enable_uart=1
+kernel=kernel8.img
+initramfs initrd.img followkernel
+device_tree=bcm2711-rpi-4-b.dtb
+start_file=start4.elf
+fixup_file=fixup4.dat
+gpu_mem=64
+disable_fw_kms_setup=1

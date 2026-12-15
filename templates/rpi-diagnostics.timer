@@ -1,0 +1,10 @@
+[Unit]
+Description=Отложенный запуск диагностики
+ConditionPathExists=!/var/lib/rpi-diagnostics.done
+
+[Timer]
+OnBootSec=90s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

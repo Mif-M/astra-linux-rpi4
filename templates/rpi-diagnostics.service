@@ -1,0 +1,10 @@
+[Unit]
+Description=Первичная диагностика Raspberry Pi
+ConditionPathExists=!/var/lib/rpi-diagnostics.done
+
+[Service]
+Type=oneshot
+Nice=15
+IOSchedulingClass=idle
+ExecStart=/usr/local/sbin/rpi-diagnostics
+ExecStartPost=/usr/bin/touch /var/lib/rpi-diagnostics.done
