@@ -5,11 +5,45 @@ partition_path() {
 }
 disk_sequence() { cat "/sys/class/block/${TARGET_DEVICE##*/}/diskseq"; }
 disk_layout() { lsblk -bnrpo NAME,TYPE,SIZE,START,PARTUUID,UUID,FSTYPE "$TARGET_DEVICE"; }
+# MODEL и SERIAL в выводе lsblk зависят от состояния базы udev.
+# Разметка изменяет PTUUID, но не должна менять атрибуты диска в sysfs.
+identity_from_sysfs() {
+    local sys=$1 key parent seq value
+    read -r seq <"$sys/diskseq" || return 1
+    [[ $seq =~ ^[0-9]+$ ]] || return 1
+    printf 'path=%s\ndiskseq=%s\n' "$sys" "$seq"
+    for key in dev size ro device/model device/cid device/serial; do
+        case $key in device/*) [[ -e $sys/$key ]] || continue ;; esac
+        value=$(cat "$sys/$key") || return 1
+        printf '%s=%s\n' "$key" "$value"
+    done
+    # Для USB берём серийный номер ближайшего устройства, не корневого хаба.
+    parent=$sys
+    while [[ $parent == */* && -n $parent ]]; do
+        if [[ -e $parent/idVendor ]]; then
+            if [[ -e $parent/serial ]]; then
+                value=$(cat "$parent/serial") || return 1
+                printf 'usb_serial=%s\n' "$value"
+            fi
+            break
+        fi
+        parent=${parent%/*}
+    done
+    [[ $(cat "$sys/diskseq") == "$seq" ]]
+}
 disk_identity() {
-    local seq
-    seq=$(disk_sequence) || die "Нет diskseq"
-    lsblk -bdnro MAJ:MIN,SIZE,MODEL,SERIAL,RO "$TARGET_DEVICE"
-    printf '%s\n' "$seq"
+    local sys
+    sys=$(realpath -e "/sys/class/block/${TARGET_DEVICE##*/}") || return 1
+    identity_from_sysfs "$sys"
+}
+verify_disk_identity() {
+    local current
+    current=$(disk_identity) || die "Не удалось проверить $TARGET_DEVICE ($1)"
+    if [[ -z $IDENTITY || $current != "$IDENTITY" ]]; then
+        log "Расхождение параметров $TARGET_DEVICE ($1)"
+        diff -u --label 'до' --label 'сейчас' <(printf '%s\n' "$IDENTITY") <(printf '%s\n' "$current") >&2 || :
+        die "Носитель сменился или изменились его параметры. Запись остановлена"
+    fi
 }
 guard_disk() {
     local d=$TARGET_DEVICE node kind dev tree sys swap devices rootdev
@@ -70,8 +104,12 @@ format_card() {
     # Подтверждение получено до debootstrap. Проверяем, что диск всё тот же.
     verify_approved_disk
     # sfdisk удерживает блокировку при записи таблицы, отдельно ждём udev.
+    # Отдельная метка этой операции позволяет распознать именно новую MBR.
+    NEW_MBR=$(od -An -N4 -tx4 /dev/urandom | tr -d ' ')
+    [[ $NEW_MBR =~ ^[0-9a-f]{8}$ && $NEW_MBR != 00000000 ]] || die "Не получен ID MBR"
     sfdisk --lock=yes --wipe always --wipe-partitions always "$TARGET_DEVICE" <<TABLE
 label: dos
+label-id: 0x$NEW_MBR
 unit: sectors
 
 start=2048, size=$((BOOT_SIZE_MIB*2048)), type=c, bootable
@@ -80,14 +118,20 @@ TABLE
     udevadm settle
     guard_disk
     check_table
-    [[ $(disk_identity) == "$IDENTITY" ]] || die "Носитель сменился"
+    verify_written_disk "перед mkfs.vfat"
     mkfs.vfat -F 32 -n SYSTEM-BOOT "$P1"
     guard_disk
-    [[ $(disk_identity) == "$IDENTITY" ]] || die "Носитель сменился"
+    verify_written_disk "перед mkfs.ext4"
     mkfs.ext4 -L writable "$P2"
     udevadm settle
     inventory
     blkid -c /dev/null "$P1" "$P2"
+}
+verify_written_disk() {
+    verify_disk_identity "$1"
+    # Читаем прямо с диска, независимо от кэша blkid и базы udev.
+    [[ $(blkid -p -s PTUUID -o value "$TARGET_DEVICE") == "$NEW_MBR" ]] ||
+        die "Не совпадает идентификатор записанной MBR ($1)"
 }
 check_table() {
     local d=$TARGET_DEVICE

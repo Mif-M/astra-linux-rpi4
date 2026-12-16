@@ -37,7 +37,7 @@ sudo ./install.sh
 
 После подтверждения debootstrap собирает rootfs на станции. Затем скрипт устанавливает штатное ядро, PARSEC, Fly, Xorg, Mesa, OpenSSH и NetworkManager. После проверки rootfs, BusyBox в initramfs и повторной сверки носителя создаёт MBR, FAT32 SYSTEM-BOOT и ext4 writable. В fstab и cmdline используются PARTUUID. EEPROM загружает [прошивку, ядро, initramfs и DTB](docs/bootloader.md) с FAT. Внешние firmware и сторонние репозитории целевой системы не используются.
 
-При повторной проверке используйте `sudo ./install.sh --validate`, для изменения сети — `sudo ./install.sh --configure-network`. Оба режима рассчитаны на доверенную карту этого проекта. Полный запуск заново переразмечает диск.
+При повторной проверке используйте `sudo ./install.sh --validate`, для изменения сети — `sudo ./install.sh --configure-network`. Оба режима рассчитаны на доверенную карту этого проекта. Полный запуск заново переразмечает диск. После сбоя записи с сохранённой сборкой доступен [повтор через --resume](docs/installation.md#повторная-запись-после-сбоя) с новой разметкой и подтверждением.
 
 ## После записи
 

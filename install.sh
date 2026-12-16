@@ -7,8 +7,12 @@ export PATH="$PATH:/usr/sbin:/sbin"
 export LC_ALL=C
 BASE=$(cd "$(dirname "$0")" && pwd -P)
 cd "$BASE"
-if [[ ${1-} != --non-interactive ]] && (( $# > 1 )); then exit 2; fi
+if [[ ${1-} != --non-interactive && ${1-} != --resume ]] && (( $# > 1 )); then exit 2; fi
 case ${1-} in
+    --resume)
+        [[ $# == 2 && $2 =~ ^/var/tmp/astra-rpi4\.[a-zA-Z0-9]{8}$ ]] ||
+            { echo "Укажите каталог сборки из журнала установки" >&2; exit 2; }
+        MODE=install ;;
     --non-interactive)
         [[ $# == 5 && $2 == --erase && $4 == --diskseq && $5 =~ ^[0-9]+$ ]] ||
             { echo "Ожидается --non-interactive --erase ДИСК --diskseq НОМЕР" >&2; exit 2; }
@@ -18,6 +22,7 @@ sudo ./install.sh                    все вопросы до начала с�
 sudo ./install.sh --non-interactive --erase ДИСК --diskseq НОМЕР
     Пароль из stdin. Диск из install.conf, номер подключения из --dry-run.
     После проверки сборки все данные на указанном диске будут уничтожены.
+sudo ./install.sh --resume КАТАЛОГ  повторная запись готовой сборки с новой разметкой и подтверждением
 sudo ./install.sh --check            окружение и диск, если указан
 sudo ./install.sh --dry-run          план без записи
 sudo ./install.sh --configure-network  только профиль SD
@@ -64,7 +69,12 @@ flock -n 9 || die "Установщик уже запущен"
 # shellcheck disable=SC2034 # используется в lib/partition.sh
 IDENTITY=$(disk_identity)
 umask 077
-WORK=$(mktemp -d /var/tmp/astra-rpi4.XXXXXXXX)
+if [[ ${1-} == --resume ]]; then
+    WORK=$2
+    check_saved_build
+else
+    WORK=$(mktemp -d /var/tmp/astra-rpi4.XXXXXXXX)
+fi
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -79,22 +89,36 @@ if [[ $MODE == install ]]; then
     # Последующие команды не должны читать ответы с терминала или из канала.
     exec </dev/null
     export DEBIAN_FRONTEND=noninteractive
-    bootstrap
-    desktop install
-    create_user
-    configure_ssh
-    install_diagnostics
-    configure_network
-    kernel_packages install
-    boot_files install
-    finish_base
-    boot_hook_files install
+    if [[ ${1-} == --resume ]]; then
+        ROOT=$WORK/stage FW=$WORK/stage/boot/firmware
+        attach_chroot
+        kernel_packages verify
+        boot_files verify
+    else
+        build_inputs >"$WORK/inputs"
+        bootstrap
+        desktop install
+        create_user
+        configure_ssh
+        install_diagnostics
+        configure_network
+        kernel_packages install
+        boot_files install
+        finish_base
+        boot_hook_files install
+    fi
     verify_system
     detach_chroot
+    build_inputs | cmp - "$WORK/inputs" || die "Параметры сборки изменились"
+    touch "$WORK/ready"
     format_card
 fi
 guard_disk
-[[ $(disk_identity) == "$IDENTITY" ]] || die "Носитель сменился перед монтированием"
+if [[ $MODE == install ]]; then
+    verify_written_disk "перед монтированием"
+else
+    verify_disk_identity "перед монтированием"
+fi
 mount_card
 if [[ $MODE == repair-initramfs ]]; then
     repair_initramfs

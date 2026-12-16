@@ -29,10 +29,64 @@ reject confirm_erase /dev/test <<<$'ERASE /dev/other\nERASE /dev/test'
 ./install.sh --help
 ./install.sh --dry-run
 reject ./install.sh --invalid
+reject ./install.sh --resume
+reject ./install.sh --resume /tmp/untrusted
+reject ./install.sh --resume /var/tmp/astra-rpi4.12345678 extra
 reject ./install.sh --non-interactive
 reject ./install.sh --non-interactive --erase /dev/test --diskseq wrong
 reject ./install.sh --password NOT_A_PASSWORD
 bash prompts.sh
+(
+    # Модель USB-картридера. Смена содержимого базы udev не требуется.
+    export TARGET_DEVICE=/dev/test
+    usb=$tmp/usb
+    sys=$usb/block/test
+    mkdir -p "$sys/device"
+    touch "$usb/idVendor"
+    echo reader >"$usb/serial"
+    echo card >"$sys/device/model"
+    echo 8:0 >"$sys/dev"
+    echo 4000000 >"$sys/size"
+    echo 0 >"$sys/ro"
+    echo 17 >"$sys/diskseq"
+    # shellcheck disable=SC2317,SC2329
+    disk_identity() { identity_from_sysfs "$sys"; }
+    # shellcheck disable=SC2317,SC2329
+    blkid() { echo 00123abc; }
+    IDENTITY=$(disk_identity)
+    export IDENTITY NEW_MBR=00123abc
+    verify_written_disk test
+    NEW_MBR=aaaaaaaa reject verify_written_disk test
+    for field in "$usb/serial" "$sys/device/model" "$sys/size" "$sys/ro" "$sys/diskseq"; do
+        original=$(cat "$field")
+        echo 99 >"$field"
+        reject verify_written_disk test
+        echo "$original" >"$field"
+    done
+    verify_written_disk test
+    rm "$sys/diskseq"
+    reject verify_written_disk test
+)
+(
+    WORK=$tmp/saved
+    export WORK SSH_PUBLIC_KEY=''
+    mkdir -p "$WORK/stage" "$WORK/card"
+    touch "$WORK/ready"
+    build_inputs >"$WORK/inputs"
+    # shellcheck disable=SC2317,SC2329
+    stat() { echo "${ownership:-0:700}"; }
+    # shellcheck disable=SC2317,SC2329
+    findmnt() { echo "${mounted:-/}"; }
+    ownership=1000:700 reject check_saved_build
+    mounted=$WORK/stage/proc reject check_saved_build
+    touch config/network.conf
+    reject check_saved_build
+    rm config/network.conf
+    check_saved_build
+    [[ ! -e $WORK/card ]]
+    rm "$WORK/ready"
+    reject check_saved_build
+)
 reject ./install.sh
 reject ./install.sh --configure-network
 reject ./install.sh --validate

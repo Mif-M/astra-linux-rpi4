@@ -33,12 +33,15 @@ prepare_install() {
     local answer seq
     guard_disk
     seq=$(disk_sequence)
-    [[ $(disk_identity) == "$IDENTITY" ]] || die "Устройство изменилось до подтверждения"
+    verify_disk_identity "до подтверждения"
     inventory
     sfdisk --list "$TARGET_DEVICE"
     ORIGINAL_LAYOUT=$(disk_layout)
     log "Диск $TARGET_DEVICE, diskseq $seq. Пользователь $TARGET_USER, сеть $NETWORK_MODE, Fly $INSTALL_DESKTOP, SSH $INSTALL_SSH"
-    if [[ ${1-} == --non-interactive ]]; then
+    if [[ ${1-} == --resume ]]; then
+        log "Сохранённая сборка содержит прежние учётные записи и ключи. Карта будет размечена заново."
+        confirm_erase "$TARGET_DEVICE" </dev/tty >/dev/tty || die "Повторная запись отменена"
+    elif [[ ${1-} == --non-interactive ]]; then
         check_batch_target "$3" "$5" "$seq"
         log "Подтверждена автоматическая перезапись $TARGET_DEVICE. Все данные на диске будут уничтожены."
         read_install_password batch
@@ -56,6 +59,7 @@ prepare_install() {
 }
 verify_approved_disk() {
     guard_disk
-    [[ -n ${ORIGINAL_LAYOUT:-} && $(disk_identity) == "$IDENTITY" &&
+    verify_disk_identity "перед разметкой"
+    [[ -n ${ORIGINAL_LAYOUT:-} &&
        $(disk_layout) == "$ORIGINAL_LAYOUT" ]] || die "Носитель или его разметка изменились. Запись отменена"
 }
