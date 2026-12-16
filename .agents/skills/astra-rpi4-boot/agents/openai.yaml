@@ -1,0 +1,4 @@
+interface:
+  display_name: "Загрузка Raspberry Pi 4"
+  short_description: "Проверка ядра, initramfs, PARSEC и графики"
+  default_prompt: "Используй $astra-rpi4-boot для диагностики загрузки и сверки FAT."

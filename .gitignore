@@ -47,3 +47,25 @@ id_*
 fixup4/*
 !fixup4/*.md
 !fixup4/*.sh
+
+# Проектные инструкции и шаблон подключения. Настройки станции остаются локальными.
+!/.codex/
+.codex/*
+!.codex/config.toml.example
+!.codex/agents/
+.codex/agents/*
+!.codex/agents/firmware-reviewer.toml
+!/.agents/
+.agents/*
+!.agents/rea.sha256
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/astra-rpi4-install/
+!.agents/skills/astra-rpi4-boot/
+!.agents/skills/astra-rpi4-rea/
+.agents/skills/*/*
+!.agents/skills/astra-rpi4-*/SKILL.md
+!.agents/skills/astra-rpi4-*/agents/
+.agents/skills/*/agents/*
+!.agents/skills/astra-rpi4-*/agents/openai.yaml
+AGENTS.override.md

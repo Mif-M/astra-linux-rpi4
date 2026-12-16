@@ -1,0 +1,4 @@
+interface:
+  display_name: "Прошивка VideoCore и REA"
+  short_description: "Анализ смещений fixup4.dat и секций start4.elf"
+  default_prompt: "Используй $astra-rpi4-rea для статической проверки пары VideoCore."

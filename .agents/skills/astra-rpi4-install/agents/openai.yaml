@@ -1,0 +1,4 @@
+interface:
+  display_name: "Установка Astra на RPi 4"
+  short_description: "Установка Fly и безопасная запись microSD"
+  default_prompt: "Используй $astra-rpi4-install для проверки этапов сборки и записи карты."

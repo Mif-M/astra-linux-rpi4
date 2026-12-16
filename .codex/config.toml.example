@@ -1,0 +1,8 @@
+# Замените путь на абсолютный путь к скрипту проверенной копии проекта.
+# В PATH нужны node, rea из rea-agents@7.1.0 и objdump.
+[mcp_servers.rea]
+command = "/absolute/path/to/astra-linux-rpi4/tools/rea.sh"
+args = ["mcp"]
+startup_timeout_sec = 30
+tool_timeout_sec = 450
+enabled_tools = ["inspect_with_objdump", "inspect_byte_entropy", "reset_investigation"]
