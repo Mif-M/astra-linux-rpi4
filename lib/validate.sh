@@ -33,6 +33,8 @@ verify_system() {
     require test -x "$ROOT/usr/local/sbin/rpi-diagnostics"
 }
 validate_card() {
+    [[ ! -e $ROOT/boot/.rpi-sync-pending && ! -e $ROOT/boot/firmware/.rpi-update ]] ||
+        die "Незавершённое обновление FAT. См. docs/updates.md"
     check_table
     blkid -c /dev/null "$P1" "$P2"
     render fstab | cmp - "$ROOT/etc/fstab"

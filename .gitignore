@@ -69,3 +69,11 @@ fixup4/*
 .agents/skills/*/agents/*
 !.agents/skills/astra-rpi4-*/agents/openai.yaml
 AGENTS.override.md
+
+!/LICENSE
+!tests/repository.py
+!.github/dependabot.yml
+!.github/PULL_REQUEST_TEMPLATE.md
+!.github/ISSUE_TEMPLATE/
+.github/ISSUE_TEMPLATE/*
+!.github/ISSUE_TEMPLATE/*.yml

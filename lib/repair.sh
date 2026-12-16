@@ -66,7 +66,7 @@ prepare_repair_kernel() {
         dpkg-deb --fsys-tarfile "$WORK/kernel.deb" | tar -xOf - "./boot/vmlinuz-$KVER" >"$REPAIR_SRC"
     fi
     kernel_image "$REPAIR_SRC"
-    cmp "$WORK/Image" "$FW/kernel8.img" || die "Ядро не совпадает с FAT"
+    verify_fat_kernel "$REPAIR_SRC"
 }
 
 repair_initramfs() {

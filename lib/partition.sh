@@ -45,22 +45,38 @@ verify_disk_identity() {
         die "Носитель сменился или изменились его параметры. Запись остановлена"
     fi
 }
+# Получаем состояние отдельно от проверки значения. Пустой вывод при
+# ошибке команды не доказывает, что устройство свободно.
+disk_field() {
+    local value
+    value=$(lsblk -bdnro "$1" "$2") || die "Не удалось прочитать $1 для $2"
+    printf '%s' "$value"
+}
 guard_disk() {
-    local d=$TARGET_DEVICE node kind dev tree sys swap devices rootdev
+    local d=$TARGET_DEVICE node kind dev tree sys swap devices rootdev holders mounts mounted size field
     [[ $d =~ ^/dev/[a-zA-Z0-9_-]+$ && -b $d && ! -L $d ]] || die "Нужен путь к целому диску"
-    [[ $(lsblk -dnro TYPE "$d") == disk && $(lsblk -dnro RO "$d") == 0 ]] || die "Нужен доступный для записи диск"
-    rootdev=$(findmnt -nro MAJ:MIN /)
-    [[ -e /sys/dev/block/$rootdev ]] || die "Нельзя установить физический носитель корня"
-    tree=$(lsblk -nrpo NAME,TYPE,MAJ:MIN "$d")
-    devices=$(swapon --show=NAME --noheadings --raw)
-    [[ -n $tree && -r /proc/1/mountinfo ]] || die "Нет информации о дисках"
+    field=$(disk_field TYPE "$d") || die "Тип диска неизвестен"
+    [[ $field == disk ]] || die "Нужен целый диск"
+    field=$(disk_field RO "$d") || die "Режим диска неизвестен"
+    [[ $field == 0 ]] || die "Нужен доступный для записи диск"
+    rootdev=$(findmnt -nro MAJ:MIN /) || die "Не определён корень"
+    [[ $rootdev =~ ^[0-9]+:[0-9]+$ && -e /sys/dev/block/$rootdev ]] || die "Нельзя установить физический носитель корня"
+    tree=$(lsblk -nrpo NAME,TYPE,MAJ:MIN "$d") || die "Ошибка чтения дерева диска"
+    devices=$(swapon --show=NAME --noheadings --raw) || die "Не удалось проверить swap"
+    [[ $tree == "$d disk "* ]] || die "Нет информации о диске"
     while read -r node kind dev; do
-        [[ -b $node && ( $kind == disk || $kind == part ) && $dev != "$rootdev" ]] ||
+        [[ -b $node && $dev =~ ^[0-9]+:[0-9]+$ && ( $kind == disk || $kind == part ) && $dev != "$rootdev" ]] ||
             die "Системный диск или активный LVM/RAID: $node"
         sys=/sys/dev/block/$dev
-        [[ -d $sys/holders && -z $(ls -A "$sys/holders") ]] || die "Устройство занято: $node"
-        if awk -v n="$dev" '$3==n {found=1} END{exit !found}' /proc/{self,1}/mountinfo ||
-           [[ -n $(lsblk -dnro MOUNTPOINTS "$node") ]]; then die "Раздел используется: $node"; fi
+        holders=$(ls -A "$sys/holders/") || die "Не удалось прочитать holders для $node"
+        [[ -z $holders ]] || die "Устройство занято: $node"
+        for mounts in /proc/{self,1}/mountinfo; do
+            mounted=$(awk -v n="$dev" 'NF < 10 {exit 2} $3==n {found=1} END{if (!NR) exit 2; print found+0}' "$mounts") ||
+                die "Ошибка чтения $mounts"
+            [[ $mounted == 0 ]] || die "Раздел используется: $node"
+        done
+        mounted=$(disk_field MOUNTPOINTS "$node") || die "Не проверены монтирования $node"
+        [[ -z $mounted ]] || die "Раздел используется: $node"
         while read -r swap; do
             [[ -z $swap || ! $node -ef $swap ]] || die "Активный swap"
         done <<< "$devices"
@@ -75,8 +91,10 @@ guard_disk() {
     done
     P1=$(partition_path "$d" 1)
     P2=$(partition_path "$d" 2)
-    [[ $(lsblk -dnro LOG-SEC "$d") == 512 ]] || die "Для SD требуется сектор 512 байт"
-    [[ $(lsblk -bdnro SIZE "$d") -lt 2199023255552 ]] || die "Диск слишком велик для MBR"
+    field=$(disk_field LOG-SEC "$d") || die "Размер сектора неизвестен"
+    [[ $field == 512 ]] || die "Для SD требуется сектор 512 байт"
+    size=$(disk_field SIZE "$d") || die "Размер диска неизвестен"
+    [[ $size =~ ^[1-9][0-9]*$ && $size -lt 2199023255552 ]] || die "Некорректный размер диска для MBR"
 }
 # Только пропущенный путь даёт повторную попытку. Любой другой
 # несовпадающий ответ, пустая строка и конец ввода отменяют запись.

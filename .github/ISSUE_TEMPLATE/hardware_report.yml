@@ -1,0 +1,27 @@
+name: Результаты испытания платы
+description: Результаты испытания платы. Удалите все конфиденциальные данные.
+body:
+  - type: markdown
+    attributes:
+      value: "Не прикладывайте полные журналы, ключи, сетевые адреса и серийные номера. Для уязвимостей используйте SECURITY.md."
+  - type: textarea
+    attributes:
+      label: Коммит, ревизия платы и объём памяти
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Версии Astra, ядра и firmware
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Загрузка, PARSEC, HDMI, V3D и сеть
+    validations:
+      required: true
+  - type: checkboxes
+    attributes:
+      label: Конфиденциальность
+      options:
+        - label: Я удалил приватные данные и проверил вложения.
+          required: true

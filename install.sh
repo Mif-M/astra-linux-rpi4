@@ -23,11 +23,12 @@ sudo ./install.sh --non-interactive --erase ДИСК --diskseq НОМЕР
     Пароль из stdin. Диск из install.conf, номер подключения из --dry-run.
     После проверки сборки все данные на указанном диске будут уничтожены.
 sudo ./install.sh --resume КАТАЛОГ  повторная запись готовой сборки с новой разметкой и подтверждением
-sudo ./install.sh --check            окружение и диск, если указан
+sudo ./install.sh --check            окружение и готовность настроек установки
 sudo ./install.sh --dry-run          план без записи
 sudo ./install.sh --configure-network  только профиль SD
 sudo ./install.sh --repair-initramfs  обновить initramfs на карте без разметки
 sudo ./install.sh --validate         проверка доверенной SD
+    Только доверенные карты! --validate монтирует с записью и запускает код карты от root в chroot.
 Настройки в config/*.conf и config/repositories.list
 HELP
         exit 0 ;;

@@ -1,0 +1,27 @@
+name: Предложение по проекту
+description: Предложение по проекту. Удалите все конфиденциальные данные.
+body:
+  - type: markdown
+    attributes:
+      value: "Не прикладывайте полные журналы, ключи, сетевые адреса и серийные номера. Для уязвимостей используйте SECURITY.md."
+  - type: textarea
+    attributes:
+      label: Задача и ограничения
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Предлагаемое изменение
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Как проверить результат
+    validations:
+      required: true
+  - type: checkboxes
+    attributes:
+      label: Конфиденциальность
+      options:
+        - label: Я удалил приватные данные и проверил вложения.
+          required: true

@@ -27,6 +27,7 @@ case $0 in
         mode=initrd ;;
     *)
         if [[ $# == 1 && $1 == --check ]]; then mode=check
+        elif [[ $# == 1 && $1 == --finalize ]]; then mode=finalize
         elif (( $# )); then die "Использование: rpi-boot-sync [--check]"; fi ;;
 esac
 exec 8>/run/lock/rpi-boot-sync.lock
@@ -40,17 +41,4 @@ if [[ $mode == kernel || $mode == initrd ]]; then
         log "Пропуск нестандартного пути initramfs"; exit 0
     fi
 fi
-check_boot_mount
-# В Astra postinst пакета linux-astra-modules выполняет depmod и повторно
-# вызывает update-initramfs. До этого момента сохраняем прежний комплект.
-# shellcheck disable=SC2016
-if [[ $mode == kernel ]] && ! dpkg-query -W -f='${Status}' "linux-astra-modules-$KVER" 2>/dev/null | grep -Fxq 'install ok installed'; then
-    log "FAT не обновлена. Нужен linux-astra-modules-$KVER. После установки проверьте rpi-boot-sync --check до перезагрузки"
-    exit 0
-fi
-WORK=$(mktemp -d /var/tmp/rpi-boot.XXXXXXXX)
-STAGE=''
-trap finish_boot_sync EXIT
-trap 'exit 130' INT TERM HUP
-prepare_boot_set
-publish_boot_set "$mode"
+begin_boot_sync "$mode"

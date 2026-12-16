@@ -14,9 +14,16 @@ boot_hook_files() {
         require test -x "$ROOT$dest"
         require cmp "$src" "$ROOT$dest"
     done
+    # Проверяем отложенную запись после выхода dpkg, когда статус
+    # linux-astra-modules уже отражает результат postinst.
+    dest=$ROOT/etc/apt/apt.conf.d/99-rpi-boot-sync
+    local hook='DPkg::Post-Invoke { "if test -e /boot/.rpi-sync-pending; then /usr/local/sbin/rpi-boot-sync --finalize; fi"; };'
     if [[ $mode == install ]]; then
+        mkdir -p "${dest%/*}"
+        printf '%s\n' "$hook" >"$dest"
         printf '%s\n' "$KERNEL_VERSION" >"$ROOT/etc/astra-rpi4-kernel"
     fi
+    require cmp - "$dest" <<<"$hook"
     require grep -Fxq "$KERNEL_VERSION" "$ROOT/etc/astra-rpi4-kernel"
 }
 
@@ -74,8 +81,7 @@ prepare_boot_set() {
     verify_early_mount "$WORK/initrd.img"
     # На ранних картах уже работает gzip-копия vmlinuz. Если на FAT
     # ровно этот проверенный vmlinuz, оставляем его при обновлении initrd.
-    if cmp -s "$ROOT/boot/vmlinuz-$KVER" "$FW/kernel8.img" &&
-       [[ $(file -b "$FW/kernel8.img") == *gzip* ]]; then
+    if exact_gzip_kernel "$ROOT/boot/vmlinuz-$KVER"; then
         cp "$ROOT/boot/vmlinuz-$KVER" "$WORK/kernel8.img"
     else
         mv "$WORK/Image" "$WORK/kernel8.img"
@@ -122,6 +128,12 @@ publish_boot_set() {
         cp "$WORK/$f" "$STAGE/$f"
         require cmp "$WORK/$f" "$STAGE/$f"
     done
+    # Копии сохраняются до ручной очистки. Проверяем место до изменения FAT.
+    local available needed
+    available=$(df -B1 --output=avail "$ROOT/boot" | tail -1 | tr -d " ")
+    needed=$(du -cb "$FW"/{initrd.img,bcm2711-rpi-4-b.dtb,kernel8.img} | tail -1 | cut -f1)
+    [[ $available =~ ^[0-9]+$ && $needed =~ ^[0-9]+$ && $available -gt $((needed + 1048576)) ]] ||
+        die "Мало места для резервной копии. Проверьте /boot/rpi-backup.*"
     backup=$(mktemp -d "$ROOT/boot/rpi-backup.XXXXXXXX")
     for f in initrd.img bcm2711-rpi-4-b.dtb kernel8.img; do
         cp "$FW/$f" "$backup/$f"
@@ -142,4 +154,41 @@ publish_boot_set() {
     rmdir "$FW/.rpi-update"
     sync -f "$FW"
     log "Синхронизирован $KVER: ${changed[*]}"
+}
+
+# Метка на ext4 переживает перезагрузку. При ошибке сохраняем её даже
+# после отката FAT, чтобы не выдать старый комплект за действующий.
+begin_boot_sync() {
+    local mode=$1 pending=$ROOT/boot/.rpi-sync-pending status
+    if [[ $mode == check && -e $pending ]]; then
+        die "Синхронизация не завершена. Проверьте модули и выполните rpi-boot-sync"
+    fi
+    if [[ $mode == finalize ]]; then
+        [[ -e $pending ]] || return 0
+        [[ $(<"$pending") == "$KVER" ]] || die "Сменился ABI отложенной записи. Проверьте выбор ядра"
+    fi
+    if [[ $mode != check ]]; then
+        printf '%s\n' "$KVER" >"$pending"
+        sync -f "$pending"
+    fi
+    # shellcheck disable=SC2016
+    status=$(dpkg-query -W -f='${Status}' "linux-astra-modules-$KVER" 2>/dev/null) || status=''
+    if [[ $status != *' ok installed' ]]; then
+        if [[ $mode == kernel || $mode == initrd ]]; then
+            log "Ожидается настройка linux-astra-modules-$KVER. FAT пока не обновлена"
+            return 0
+        fi
+        die "Нужен настроенный linux-astra-modules-$KVER. Не перезагружайте плату"
+    fi
+    check_boot_mount
+    WORK=$(mktemp -d /var/tmp/rpi-boot.XXXXXXXX)
+    STAGE=''
+    trap finish_boot_sync EXIT
+    trap 'exit 130' INT TERM HUP
+    prepare_boot_set
+    publish_boot_set "$mode"
+    if [[ $mode != check ]]; then
+        rm -- "$pending"
+        sync -f "$ROOT/boot"
+    fi
 }

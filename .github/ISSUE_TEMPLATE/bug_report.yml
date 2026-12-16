@@ -1,0 +1,27 @@
+name: Ошибка установки
+description: Ошибка установки. Удалите все конфиденциальные данные.
+body:
+  - type: markdown
+    attributes:
+      value: "Не прикладывайте полные журналы, ключи, сетевые адреса и серийные номера. Для уязвимостей используйте SECURITY.md."
+  - type: textarea
+    attributes:
+      label: Версия коммита, ОС и архитектура станции
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Шаги и этап сбоя
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Ожидаемый и фактический результат
+    validations:
+      required: true
+  - type: checkboxes
+    attributes:
+      label: Конфиденциальность
+      options:
+        - label: Я удалил приватные данные и проверил вложения.
+          required: true

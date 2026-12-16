@@ -21,8 +21,11 @@ KVER=6.10
 files=(initrd.img bcm2711-rpi-4-b.dtb kernel8.img)
 for file in "${files[@]}"; do echo old >"$FW/$file"; done
 echo keep >"$FW/config.txt"
+# shellcheck disable=SC2317,SC2329
+prepare_boot_set() { for f in "${files[@]}"; do echo final >"$WORK/$f"; done; }
 exercise_publish() (
     set -e
+    local WORK
     WORK=$(mktemp -d "$ROOT/work.XXXXXXXX")
     trap finish_boot_sync EXIT
     for file in "${files[@]}"; do echo new >"$WORK/$file"; done
@@ -62,3 +65,21 @@ rc=$?
 set -e
 ((rc != 0))
 [[ -d $FW/.rpi-update ]]
+
+# Эмулируем postinst до настройки модулей и завершение транзакции APT.
+rmdir "$FW/.rpi-update"
+pending=$ROOT/boot/.rpi-sync-pending
+apt-config -c "$ROOT/etc/apt/apt.conf.d/99-rpi-boot-sync" dump | grep 'rpi-boot-sync --finalize' >/dev/null
+# shellcheck disable=SC2317,SC2329
+dpkg-query() { echo "install ok $module_state"; }
+# shellcheck disable=SC2317,SC2329
+check_boot_mount() { :; }
+module_state=unpacked
+begin_boot_sync kernel
+[[ $(<"$pending") == "$KVER" ]]
+if (begin_boot_sync check) || (begin_boot_sync finalize); then exit 1; fi
+[[ -f $pending && $(<"$FW/initrd.img") == new ]]
+module_state=installed
+(begin_boot_sync finalize)
+[[ ! -e $pending && $(<"$FW/initrd.img") == final ]]
+(begin_boot_sync check)

@@ -46,9 +46,9 @@ read_repos() {
     while read -r line || [[ -n $line ]]; do
         [[ -z $line || $line == '#'* ]] && continue
         read -r kind url suite components <<<"$line"
-        [[ $kind == deb && $url =~ ^https?://[[:alnum:]._-]+(:[0-9]+)?(/[[:alnum:]._/+-]*)?$ &&
+        [[ $kind == deb && $url =~ ^https://[[:alnum:]._-]+(:[0-9]+)?(/[[:alnum:]._/+-]*)?$ &&
            $suite =~ ^4\.8_arm(-hotfix-(main|extended))?$ && $components =~ ^[a-z0-9-]+(\ +[a-z0-9-]+)*$ ]] ||
-            die "Недопустимая строка repositories.list"
+            die "Недопустимая строка repositories.list (требуется HTTPS)"
         if [[ -z $MIRROR ]]; then
             [[ $suite == "$TARGET_RELEASE" ]] || die "Первый источник должен быть основным 4.8_arm"
             MIRROR=$url

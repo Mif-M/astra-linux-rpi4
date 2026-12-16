@@ -30,6 +30,15 @@ kernel_image() {
     file "$WORK/Image"
     [[ $(od -An -tx1 -j56 -N4 "$WORK/Image" | tr -d ' \n') == 41524d64 ]] || die "Неизвестный формат ARM64 Image"
 }
+# Вызывается после kernel_image для того же исходника. На ранних картах
+# оставляем только точную gzip-копию выбранного пакетного ядра.
+exact_gzip_kernel() {
+    [[ $(file -b "$1") == *gzip* ]] && cmp -s "$1" "$FW/kernel8.img"
+}
+verify_fat_kernel() {
+    cmp -s "$WORK/Image" "$FW/kernel8.img" || exact_gzip_kernel "$1" ||
+        die "Ядро не совпадает с FAT"
+}
 tree_report() {
     local dt=$1 key node status
     : >"$WORK/active-dt"
@@ -110,7 +119,7 @@ boot_files() {
         cp "$INITRD" "$FW/initrd.img"
     fi
     cmp "$src" "$FW/$name"
-    cmp "$WORK/Image" "$FW/kernel8.img"
+    verify_fat_kernel "$ROOT/boot/vmlinuz-$KVER"
     cmp "$INITRD" "$FW/initrd.img"
     file "$FW/kernel8.img"
     sha256sum "$FW"/{kernel8.img,initrd.img,*.dtb,start4.elf,fixup4.dat}

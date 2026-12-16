@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 for script in install.sh lib/*.sh tools/*.sh fixup4/*.sh tests/*.sh; do bash -n "$script"; done
 shellcheck install.sh lib/*.sh tools/*.sh fixup4/*.sh tests/*.sh
 bash tests/boot-sync.sh
+bash tests/disk.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp -r lib tools fixup4 install.sh templates "$tmp/"
@@ -28,6 +29,9 @@ reject confirm_erase /dev/test <<<""
 reject confirm_erase /dev/test <<<$'ERASE /dev/other\nERASE /dev/test'
 ./install.sh --help
 ./install.sh --dry-run
+if ./install.sh --check >check.log 2>&1; then exit 1; fi
+grep -q TARGET_DEVICE check.log
+grep -q repositories.list check.log
 reject ./install.sh --invalid
 reject ./install.sh --resume
 reject ./install.sh --resume /tmp/untrusted
@@ -122,6 +126,8 @@ NETWORK_MODE=other reject check_network
 ASTRA_KEYRING=$tmp/key
 export ASTRA_KEYRING
 echo test >key
+echo 'deb http://example.invalid/ 4.8_arm main' >config/repositories.list
+reject read_repos
 echo 'deb https://example.invalid/ 4.8_arm main contrib' >config/repositories.list
 read_repos
 [[ $SOURCES == *signed-by=* && $COMPONENTS == main,contrib ]]
@@ -199,6 +205,14 @@ export FW=$tmp/fat
     cmp "$REPAIR_SRC" fixture/boot/vmlinuz-test
     [[ ! -e boot/vmlinuz-test ]]
     hash=$(printf '%064d' 0) reject prepare_repair_kernel
+    cp "$REPAIR_SRC" fat/kernel8.img
+    prepare_repair_kernel
+    # Валидный gzip с другим содержимым, затем повреждённая копия.
+    { cat Image; echo foreign-abi; } | gzip >fat/kernel8.img
+    reject prepare_repair_kernel
+    cp "$REPAIR_SRC" fat/kernel8.img
+    truncate -s -1 fat/kernel8.img
+    reject prepare_repair_kernel
     echo mismatch >fat/kernel8.img
     reject prepare_repair_kernel
 )
