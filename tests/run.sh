@@ -125,14 +125,28 @@ PKG
 mv boot/vmlinuz-test fixture/boot/
 cp Image fat/kernel8.img
 dpkg-deb --build fixture test.deb
-export KERNEL_DEB=$tmp/test.deb FW=$tmp/fat
-KERNEL_DEB_HASH=$(sha256sum test.deb | cut -d' ' -f1)
-export KERNEL_DEB_HASH
-prepare_repair_kernel
-cmp "$REPAIR_SRC" fixture/boot/vmlinuz-test
-[[ ! -e boot/vmlinuz-test ]]
-echo mismatch >fat/kernel8.img
-reject prepare_repair_kernel
+export FW=$tmp/fat
+(
+    # Подменяем только запрос метаданных APT и транспорт. Проверяем DEB
+    # и извлекаем vmlinuz штатными командами без доступа к сети.
+    hash=$(sha256sum test.deb | cut -d' ' -f1)
+    # shellcheck disable=SC2317,SC2329
+    inside() {
+        [[ $* == 'apt-get --print-uris download linux-image-test=1.0' ]] || return 1
+        printf "'https://example.invalid/test.deb' linux-image-test_1.0_arm64.deb 0 SHA256:%s\n" "$hash"
+    }
+    # shellcheck disable=SC2317,SC2329
+    wget() {
+        [[ $1 == -O && $3 == -- && $4 == https://example.invalid/test.deb ]] || return 1
+        cp test.deb "$2"
+    }
+    prepare_repair_kernel
+    cmp "$REPAIR_SRC" fixture/boot/vmlinuz-test
+    [[ ! -e boot/vmlinuz-test ]]
+    hash=$(printf '%064d' 0) reject prepare_repair_kernel
+    echo mismatch >fat/kernel8.img
+    reject prepare_repair_kernel
+)
 echo garbage >boot/vmlinuz-test
 reject kernel_image
 (

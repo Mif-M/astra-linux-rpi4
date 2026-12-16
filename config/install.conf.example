@@ -24,9 +24,3 @@ FLY_PACKAGES="fly-all-main xorg-all-main fly-wm fly-dm"
 ADMIN_GROUPS="sudo astra-admin"
 TIME_PACKAGE="systemd-timesyncd"
 TIME_SERVICE="systemd-timesyncd"
-
-# Необязательный локальный DEB для восстановления без сети.
-BUSYBOX_DEB=""
-# Для возврата отсутствующего vmlinuz — проверенный пакет linux-image и его SHA256.
-KERNEL_DEB=""
-KERNEL_DEB_HASH=""

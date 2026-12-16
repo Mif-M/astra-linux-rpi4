@@ -24,6 +24,7 @@ preflight() {
         [[ -s $BOOTSTRAP_DIR/scripts/$TARGET_RELEASE && -s $ASTRA_KEYRING ]] ||
             { log "Проверьте debootstrap Astra и keyring"; missing=1; }
     fi
+    if [[ $MODE == repair-initramfs ]]; then cmds+=(wget tar dpkg-query); fi
     for cmd in "${cmds[@]}"; do
         command -v "$cmd" >/dev/null || { log "Не найден $cmd"; missing=1; }
     done

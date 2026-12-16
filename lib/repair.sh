@@ -22,22 +22,29 @@ verify_early_mount() {
     log "Проверены mount BusyBox, parsec.ko и сценарий parsecfs"
 }
 
-install_repair_busybox() {
-    local uri filename digest archive=$WORK/busybox.deb info
-    if inside test -x /bin/busybox; then return 0; fi
-    # Берём хеш из сохранённых индексов целевой системы, без APT станции.
-    info=$(inside apt-get --print-uris download busybox)
+# Читаем индекс APT карты. Скачиваем на станции, чтобы не зависеть от DNS
+# внутри chroot. Для ядра запрос содержит точную версию из базы dpkg карты.
+download_repair_deb() {
+    local request=$1 archive=$2 pkg=${1%%=*} info uri filename digest
+    info=$(inside apt-get --print-uris download "$request") ||
+        die "В индексах APT карты недоступен $request"
     read -r uri filename _ digest <<<"$info"
     uri=${uri//\'/}
-    [[ $digest =~ ^SHA256:[[:xdigit:]]{64}$ && $filename == busybox_*_arm64.deb ]] ||
-        die "Проверьте индекс busybox ARM64"
-    if [[ -n $BUSYBOX_DEB && -f $BUSYBOX_DEB ]]; then
-        cp -- "$BUSYBOX_DEB" "$archive"
-    else
-        [[ $uri == https://* ]] || die "Для загрузки busybox нужен HTTPS или BUSYBOX_DEB"
-        wget -O "$archive" -- "$uri"
-    fi
-    printf '%s  %s\n' "${digest#SHA256:}" "$archive" | sha256sum -c -
+    [[ $info != *$'\n'* && $uri == https://* && $filename == "${pkg}_"*_arm64.deb &&
+       $digest =~ ^SHA256:[[:xdigit:]]{64}$ ]] ||
+        die "Нужны URL HTTPS и SHA256 пакета $request ARM64 из индекса Astra"
+    wget -O "$archive" -- "$uri" || die "Не удалось получить $request"
+    printf '%s  %s\n' "${digest#SHA256:}" "$archive" | sha256sum -c - ||
+        die "Не совпала SHA256 пакета $request"
+    [[ $(dpkg-deb -f "$archive" Package) == "$pkg" &&
+       $(dpkg-deb -f "$archive" Architecture) == arm64 ]] ||
+        die "Ожидается пакет $pkg ARM64"
+}
+
+install_repair_busybox() {
+    local archive=$WORK/busybox.deb
+    if inside test -x /bin/busybox; then return 0; fi
+    download_repair_deb busybox "$archive"
     install -m644 "$archive" "$ROOT/run/rpi-busybox.deb"
     inside dpkg -i /run/rpi-busybox.deb
 }
@@ -49,15 +56,11 @@ prepare_repair_kernel() {
     REPAIR_SRC="$ROOT/boot/vmlinuz-$KVER"
     [[ ! -L $REPAIR_SRC ]] || die "Неожиданная ссылка вместо vmlinuz"
     if [[ ! -s $REPAIR_SRC ]]; then
-        [[ -f $KERNEL_DEB && $KERNEL_DEB_HASH =~ ^[0-9a-f]{64}$ ]] ||
-            die "Нужны KERNEL_DEB и KERNEL_DEB_HASH из проверенного индекса Astra"
-        cp -- "$KERNEL_DEB" "$WORK/kernel.deb"
-        printf '%s  %s\n' "$KERNEL_DEB_HASH" "$WORK/kernel.deb" | sha256sum -c -
         # shellcheck disable=SC2016 # поле обрабатывает dpkg-query
         version=$(dpkg-query --admindir="$ROOT/var/lib/dpkg" -W -f='${Version}' "$pkg")
-        [[ $(dpkg-deb -f "$WORK/kernel.deb" Package) == "$pkg" &&
-           $(dpkg-deb -f "$WORK/kernel.deb" Architecture) == arm64 &&
-           $(dpkg-deb -f "$WORK/kernel.deb" Version) == "$version" ]] ||
+        [[ -n $version ]] || die "Не найдена версия $pkg на карте"
+        download_repair_deb "$pkg=$version" "$WORK/kernel.deb"
+        [[ $(dpkg-deb -f "$WORK/kernel.deb" Version) == "$version" ]] ||
             die "Пакет ядра не совпадает с установленной версией"
         REPAIR_SRC=$WORK/vmlinuz
         dpkg-deb --fsys-tarfile "$WORK/kernel.deb" | tar -xOf - "./boot/vmlinuz-$KVER" >"$REPAIR_SRC"
