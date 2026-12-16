@@ -88,6 +88,7 @@ if [[ $MODE == install ]]; then
     kernel_packages install
     boot_files install
     finish_base
+    boot_hook_files install
     verify_system
     detach_chroot
     format_card

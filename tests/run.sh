@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 for script in install.sh lib/*.sh tools/*.sh fixup4/*.sh tests/*.sh; do bash -n "$script"; done
 shellcheck install.sh lib/*.sh tools/*.sh fixup4/*.sh tests/*.sh
+bash tests/boot-sync.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp -r lib tools fixup4 install.sh templates "$tmp/"

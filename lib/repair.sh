@@ -46,7 +46,7 @@ install_repair_busybox() {
     if inside test -x /bin/busybox; then return 0; fi
     download_repair_deb busybox "$archive"
     install -m644 "$archive" "$ROOT/run/rpi-busybox.deb"
-    inside dpkg -i /run/rpi-busybox.deb
+    inside env RPI_REPAIR=1 dpkg -i /run/rpi-busybox.deb
 }
 
 # Получаем исключительно vmlinuz из той же версии DEB. Никакие сценарии
@@ -96,7 +96,7 @@ repair_initramfs() {
     install_repair_busybox
     enable_busybox
     if [[ -s $INITRD ]]; then action=-u; fi
-    inside update-initramfs "$action" -k "$KVER"
+    inside env RPI_REPAIR=1 update-initramfs "$action" -k "$KVER"
     kernel_packages verify
     inside dpkg --audit >"$WORK/repair-audit"
     cat "$WORK/repair-audit"

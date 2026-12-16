@@ -21,7 +21,7 @@ bootstrap() {
     inside apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
     install_packages systemd-sysv sudo locales keyboard-configuration console-setup tzdata \
         bash-completion nano less kmod busybox initramfs-tools iproute2 network-manager iputils-ping \
-        ethtool usbutils pciutils procps util-linux e2fsprogs dosfstools "$TIME_PACKAGE"
+        ethtool usbutils pciutils procps util-linux device-tree-compiler file zstd xz-utils diffutils e2fsprogs dosfstools "$TIME_PACKAGE"
     printf 'ru_RU.UTF-8 UTF-8\nen_US.UTF-8 UTF-8\n' >"$ROOT/etc/locale.gen"
     inside locale-gen
     inside update-locale LANG=ru_RU.UTF-8

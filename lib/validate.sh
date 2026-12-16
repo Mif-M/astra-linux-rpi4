@@ -18,6 +18,8 @@ verify_system() {
     check_sources
     require grep -Fxq "$TARGET_HOSTNAME" "$ROOT/etc/hostname"
     installed network-manager sudo initramfs-tools
+    installed device-tree-compiler file zstd xz-utils diffutils
+    boot_hook_files verify
     require test -d "$ROOT/var/log/journal"
     require grep -Fxq Storage=persistent "$ROOT/etc/systemd/journald.conf.d/90-rpi.conf"
     verify_user
