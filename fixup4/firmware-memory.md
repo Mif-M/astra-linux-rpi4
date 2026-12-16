@@ -65,11 +65,11 @@ fixup_file корректирует адреса в согласованном s
 
 ## Проверка и границы доказательств
 
-Скопируйте обе версии в локальный закрытый каталог. Запустите из корня
-проекта с Bash, binutils, coreutils и diffutils.
+Скопируйте обе версии в локальный закрытый каталог. Запустите из каталога
+`fixup4/` с Bash, binutils, coreutils и diffutils.
 
 ```bash
-./tools/compare-videocore.sh /путь/start4.elf /путь/rpi4.elf
+./compare-videocore.sh /путь/start4.elf /путь/rpi4.elf
 ```
 
 REA не поддерживает прямое compare_artifacts для e_machine=137. Через

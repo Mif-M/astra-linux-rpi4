@@ -42,3 +42,8 @@ templates/*
 .env*
 id_*
 !templates/41-rpi-vc4-cursor.conf
+
+!/fixup4/
+fixup4/*
+!fixup4/*.md
+!fixup4/*.sh

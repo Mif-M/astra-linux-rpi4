@@ -68,7 +68,7 @@ check_display_tree() {
 videocore_files() {
     local dir
     dir=$(mktemp -d "$WORK/videocore.XXXXXXXX")
-    "$BASE/tools/build-fixup.sh" "$PAIR" --output "$dir/fixup4.dat" ||
+    "$BASE/fixup4/build-fixup.sh" "$PAIR" --output "$dir/fixup4.dat" ||
         die "Ошибка сборки fixup4.dat. Проверьте версию linux-firmware-raspi и docs/bootloader.md"
     if [[ $1 == install ]]; then
         cp "$PAIR/start4.elf" "$dir/fixup4.dat" "$BASE/templates/config.txt" "$FW/"

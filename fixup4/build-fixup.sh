@@ -30,6 +30,14 @@ sha256sum -c - <<'HASH'
 b83ef7a0155493be5ab73b3f355d3517f5cad6763525e29b72a9951ac8c3690d  start4.elf
 deb44d91f654ee85c618bcff2855c4ff48c93d31fdf49d49ca879fcb22d2db40  fixup4.dat
 HASH
+# Сначала показываем исходное расхождение на том же подписанном ELF.
+# Для другого расположения полей этот пересчёт не применяется.
+echo 'Исходный DAT из пакета Astra'
+"$tools/inspect-fixup.sh" fixup4.dat start4.elf >before.txt
+cat before.txt
+grep -Fxq 'records=5205+4 inferred_size=2256224 ELF_size=2256788 delta=+564' before.txt
+grep -Fxq 'section_table=0x22663c sh_addr=0 sh_name=43' before.txt
+
 # Преобразуем шаги в абсолютные позиции. Тип 0 сохраняем отдельно,
 # не приписывая ему неподтверждённую семантику EEPROM.
 decode() {

@@ -2,11 +2,11 @@
 # Только файлы в mktemp. Никогда не используем локальный конфиг пользователя.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-for script in install.sh lib/*.sh tools/*.sh tests/*.sh; do bash -n "$script"; done
-shellcheck install.sh lib/*.sh tools/*.sh tests/*.sh
+for script in install.sh lib/*.sh tools/*.sh fixup4/*.sh tests/*.sh; do bash -n "$script"; done
+shellcheck install.sh lib/*.sh tools/*.sh fixup4/*.sh tests/*.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-cp -r lib tools install.sh templates "$tmp/"
+cp -r lib tools fixup4 install.sh templates "$tmp/"
 mkdir "$tmp/config"
 cp config/*.example "$tmp/config/"
 cp tests/prompts.sh "$tmp/"
@@ -183,9 +183,9 @@ reject kernel_image
         echo test >"$FW/$file"
     done
     # Неизвестные прошивки отбрасываются до записи на SD.
-    reject tools/build-fixup.sh "$FW" --output "$tmp/new.dat"
+    reject fixup4/build-fixup.sh "$FW" --output "$tmp/new.dat"
     [[ ! -e $tmp/new.dat ]]
-    reject tools/build-fixup.sh "$FW" --output "$FW/fixup4.dat"
+    reject fixup4/build-fixup.sh "$FW" --output "$FW/fixup4.dat"
     grep -Fxq test "$FW/fixup4.dat"
     FW=$tmp/target-fat
     mkdir "$FW"

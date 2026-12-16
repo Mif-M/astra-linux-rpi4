@@ -5,7 +5,7 @@ preflight() {
     if [[ $MODE != configure-network ]]; then
         cmds+=(chroot dpkg-deb file dtc fdtget lsinitramfs unmkinitramfs cpio gzip xz zstd od dd head sha256sum ssh-keygen)
         cmds+=(awk cmp stat mktemp)
-        [[ -x $BASE/tools/build-fixup.sh && -x $BASE/tools/inspect-fixup.sh ]] || { log "Нет утилит сборки fixup4.dat"; missing=1; }
+        [[ -x $BASE/fixup4/build-fixup.sh && -x $BASE/fixup4/inspect-fixup.sh ]] || { log "Нет утилит сборки fixup4.dat"; missing=1; }
         case $(uname -m) in
             aarch64) ;;
             x86_64)
