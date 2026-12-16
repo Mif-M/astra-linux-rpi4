@@ -42,7 +42,7 @@ case $MODE in
         printf 'Сеть %s (%s), SSH %s, Fly %s, %s. Подтверждение до сборки, проверка, запись, контроль, sync.\n' "$NETWORK_MODE" "$NETWORK_INTERFACE" "$INSTALL_SSH" "$INSTALL_DESKTOP" "$DEFAULT_TARGET"
         if [[ $NETWORK_MODE == static ]]; then printf "IPv4 %s, шлюз %s, DNS %s\n" "$IP_ADDRESS" "$GATEWAY" "$DNS_SERVERS"; fi
         echo "VideoCore: подписанный start4.elf Astra и пересобранный fixup4.dat, gpu_mem=64. HDMI: VC4/KMS по EDID."
-        if [[ $INSTALL_DESKTOP == yes ]]; then echo "Fly: Mesa V3D, Xorg modesetting, программный курсор."; fi
+        if [[ $INSTALL_DESKTOP == yes ]]; then echo "tasksel install Fly, Mesa V3D, Xorg modesetting, программный курсор."; fi
         printf "NTP %s\n" "${NTP_SERVER:-по умолчанию}"
         if [[ -n $TARGET_DEVICE ]]; then
             guard_disk

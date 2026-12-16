@@ -207,4 +207,40 @@ reject kernel_image
     rules='blacklist vc4' reject graphics_drivers
     rules='blacklist v3d' reject graphics_drivers
 )
+# Проверяем последовательность без обращения к APT станции или карты.
+(
+    ROOT=$tmp/desktop
+    mkdir -p "$ROOT/usr/share/xsessions"
+    touch "$ROOT/usr/share/xsessions/fly.desktop"
+    log_file=$tmp/tasksel-calls
+    : >"$log_file"
+    # shellcheck disable=SC2317,SC2329
+    inside() {
+        echo "$*" >>"$log_file"
+        case "$*" in
+            "apt-cache show edid-decode"|"test -s "*) return 0 ;;
+            "tasksel install Fly") return "${task_rc:-0}" ;;
+            "tasksel --list-tasks") printf 'i Fly-ssh\tSSH server\n%s Fly\tFly desktop\n' "${fly_status:-i}" ;;
+            *) exit 2 ;;
+        esac
+    }
+    # shellcheck disable=SC2317,SC2329
+    install_packages() { echo "install $*" >>"$log_file"; }
+    # shellcheck disable=SC2317,SC2329
+    installed() { echo "verify $*" >>"$log_file"; }
+    # shellcheck disable=SC2317,SC2329
+    check_sources() { echo sources >>"$log_file"; }
+    INSTALL_DESKTOP=no desktop install
+    [[ ! -s $log_file ]]
+    export INSTALL_DESKTOP=yes
+    desktop install
+    grep -E '^install tasksel|^tasksel install|^sources$' "$log_file" | diff -u - <(printf '%s\n' \
+        'install tasksel tasksel-data dialog debconf-utils' sources 'tasksel install Fly' sources)
+    grep -q '^verify .*fly-wm fly-dm .*libgl1-mesa-dri .*edid-decode' "$log_file"
+    : >"$log_file"
+    desktop verify
+    if grep -Eq '^install |^tasksel install ' "$log_file"; then exit 1; fi
+    fly_status=u reject desktop verify
+    task_rc=1 reject desktop install
+)
 echo 'Тесты пройдены'

@@ -41,7 +41,6 @@ package_settings() {
     package_list "$KERNEL_PACKAGE"
     package_list "$PARSEC_PACKAGES"
     package_list "$FIRMWARE_PACKAGES"
-    if [[ $INSTALL_DESKTOP == yes ]]; then package_list "$FLY_PACKAGES"; fi
     package_list "$TIME_PACKAGE"
     [[ $TIME_SERVICE =~ ^[a-z][a-z0-9-]+$ && $ADMIN_GROUPS =~ ^[a-z][a-z0-9-]*(\ [a-z][a-z0-9-]*)*$ ]] || die "Служба или группы"
     if [[ -n $SSH_PUBLIC_KEY ]]; then

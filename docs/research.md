@@ -16,7 +16,7 @@
 | linux-image и linux-astra-modules | Доступны пары 6.1.177-1-generic, 6.12.95-1-generic и 6.18.38-1-generic. Во всех трёх найден DTB платы и модули vc4, v3d |
 | linux-image-latest-generic | Через linux-astra-modules выбирает 6.18.38-1-generic, точная зависимость Pre-Depends от linux-image. Другой срез может выбрать новый ABI |
 | linux-firmware-raspi | 12-0ubuntu1+ci4 из **Astra non-free**. В usr/lib/linux-firmware-raspi найдены start4.elf (2 256 788 байт), fixup4.dat (5 434 байта) и другие варианты. DTB платы и vc4-kms-v3d.dtbo в пакете отсутствуют |
-| tasksel-data | В задаче Fly перечислены fly-all-main, xorg-all-main и необязательные компоненты. Выбраны оба основных метапакета, fly-wm и fly-dm. В DEB подтверждены usr/share/xsessions/fly.desktop и lib/systemd/system/fly-dm.service |
+| tasksel-data | В задаче Fly перечислены fly-all-main, xorg-all-main и необязательные компоненты. Установщик использует задачу целиком через tasksel install Fly. На плате проверен результат i Fly после доустановки поверх прежней конфигурации. В DEB подтверждены usr/share/xsessions/fly.desktop и lib/systemd/system/fly-dm.service |
 | Графическая диагностика | mesa-utils, libdrm-tests, x11-xserver-utils доступны. edid-decode отсутствует в проверенных индексах. Проверен Parse/EDID.pm из libparse-edid-perl 1.0.7-2b1 для чтения EDID из sysfs. decode-edid из i2c-tools работает иначе, к шине I²C скрипт не обращается |
 | openssh-server | В DEB 1:9.6p1-2~deb10u1astra8se20+ci1 проверены ssh.service и PAM. Обязательные pam_parsec_cap, pam_parsec_aud и pam_parsec_mac поставляют parsec-cap, parsec-aud и parsec-mac |
 
