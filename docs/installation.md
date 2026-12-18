@@ -12,14 +12,50 @@ sudo apt-get install bash coreutils util-linux fdisk mount udev dosfstools e2fsp
   openssh-client gzip xz-utils zstd tar findutils grep sed gawk diffutils kmod
 ```
 
-На Astra 1.8 x86_64 проверены имена пакетов в кэше станции
+На станции Astra установите инструменты начальной сборки.
 
 ```bash
-sudo apt-get install debootstrap astra-archive-keyring qemu-user qemu-user-binfmt
+sudo apt-get install debootstrap astra-archive-keyring
+```
+
+### Регистрация QEMU
+
+На ARM64 эмуляция не нужна. На x86_64 сначала проверьте версии командой `apt policy qemu-user qemu-user-static qemu-user-binfmt`. Если обработчик уже активен с флагом `F`, менять пакеты не требуется.
+
+| Проверенная конфигурация станции | Команда при отсутствии пакетов |
+|---|---|
+| Astra 1.8.4, QEMU 8.2.4 | `sudo apt-get install qemu-user-static` |
+| Astra 1.8 с QEMU 10.2.3 и статическим qemu-user | `sudo apt-get install qemu-user qemu-user-binfmt` |
+
+**На Astra 1.8.4** пакет `qemu-user-static` версии `1:8.2.4+ds-2.astra.se13` сам поставляет правило с флагами `OCPF` и конфликтует с `qemu-user-binfmt`. Если APT предлагает удалить установленный `qemu-user-static` ради `qemu-user-binfmt`, отмените операцию. На Debian состав пакетов зависит от выпуска.
+
+Сравните файл пакета с активной регистрацией в ядре.
+
+```bash
+cat /usr/lib/binfmt.d/qemu-aarch64.conf
+cat /proc/sys/fs/binfmt_misc/status
 cat /proc/sys/fs/binfmt_misc/qemu-aarch64
 ```
 
-Нужны enabled и флаг F. Для Debian с иной разбивкой пакетов подойдёт qemu-user-static с зарегистрированным binfmt_misc. На ARM64 эмуляция не нужна. Не смешивайте архивы станции с архивами карты. На Debian возьмите доверенный keyring Astra, а проверенный DEB debootstrap Astra распакуйте в отдельный каталог командой `dpkg-deb -x`. Укажите BOOTSTRAP_BIN и BOOTSTRAP_DIR для usr/sbin/debootstrap и usr/share/debootstrap внутри него. Не заменяйте системный debootstrap. Укажите ASTRA_KEYRING, бинарный gpg без посторонних ключей.
+Если файл заканчивается на `:OCPF`, а активное правило показывает `flags: POC`, ядро могло сохранить прежнюю регистрацию. Флаг `F` закрепляет интерпретатор при регистрации, чтобы он оставался доступен после перехода в chroot. Перезапуск службы перечитывает правила для всех архитектур. Выполните его вне других сборок с эмуляцией.
+
+```bash
+sudo systemctl restart systemd-binfmt
+cat /proc/sys/fs/binfmt_misc/qemu-aarch64
+sudo ./install.sh --check
+```
+
+Ожидаются `enabled` в общем статусе и в обработчике, а также буква `F` в строке `flags`. Порядок флагов не важен. Если `F` по-прежнему отсутствует, проверьте журнал и локальные переопределения.
+
+```bash
+journalctl -b -u systemd-binfmt --no-pager
+ls -l /etc/binfmt.d/ /run/binfmt.d/ /usr/lib/binfmt.d/
+readlink -f /usr/libexec/qemu-binfmt/aarch64-binfmt-P
+```
+
+### Архивы Astra
+
+Не смешивайте архивы станции с архивами карты. На Debian возьмите доверенный keyring Astra, а проверенный DEB debootstrap Astra распакуйте в отдельный каталог командой `dpkg-deb -x`. Укажите BOOTSTRAP_BIN и BOOTSTRAP_DIR для usr/sbin/debootstrap и usr/share/debootstrap внутри него. Не заменяйте системный debootstrap. Укажите ASTRA_KEYRING, бинарный gpg без посторонних ключей.
 
 ## Локальные настройки
 

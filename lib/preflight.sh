@@ -1,4 +1,25 @@
 #!/usr/bin/env bash
+# Важна активная регистрация в ядре. Файл пакета может уже содержать F,
+# пока ядро использует старое правило. Службы станции здесь не меняем.
+check_arm64_binfmt() {
+    local dir=$1 entry=$1/qemu-aarch64
+    if ! grep -qsx enabled "$dir/status"; then
+        log "binfmt_misc отключён или недоступен. Проверьте systemctl status systemd-binfmt"
+    elif ! grep -qsx enabled "$entry"; then
+        log "Обработчик qemu-aarch64 отсутствует или отключён. Проверьте пакеты QEMU и systemd-binfmt"
+    elif ! grep -qs '^flags: .*F' "$entry"; then
+        log "В активном правиле qemu-aarch64 нет флага F для ARM64 chroot"
+        log "На Astra 1.8.4 с QEMU 8.2 оставьте qemu-user-static. Пакет qemu-user-binfmt с ним конфликтует"
+        log "Проверьте правило: cat /usr/lib/binfmt.d/qemu-aarch64.conf"
+        log "Если в конце правила есть F, перечитайте его: sudo systemctl restart systemd-binfmt"
+        log "Сверьте флаги: cat $entry"
+    else
+        return 0
+    fi
+    log "См. docs/installation.md, раздел «Регистрация QEMU». После исправления повторите sudo ./install.sh --check"
+    return 1
+}
+
 preflight() {
     local cmd missing=0
     local -a cmds=(lsblk ls awk sfdisk blkid blockdev swapon findmnt mount umount unshare flock sync)
@@ -9,12 +30,7 @@ preflight() {
         case $(uname -m) in
             aarch64) ;;
             x86_64)
-                # F закрепляет статический интерпретатор и в другом корне.
-                if [[ ! -e /proc/sys/fs/binfmt_misc/qemu-aarch64 ]] || ! grep -qx enabled /proc/sys/fs/binfmt_misc/status ||
-                   ! grep -qx enabled /proc/sys/fs/binfmt_misc/qemu-aarch64 ||
-                   ! grep -q '^flags: .*F' /proc/sys/fs/binfmt_misc/qemu-aarch64; then
-                    log "Требуется активный binfmt qemu-aarch64 с флагом F"; missing=1
-                fi ;;
+                check_arm64_binfmt /proc/sys/fs/binfmt_misc || missing=1 ;;
             *) die "Архитектура станции не поддерживается" ;;
         esac
     fi

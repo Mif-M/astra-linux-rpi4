@@ -21,6 +21,24 @@ done
 reject() {
     if ( "$@" ) >/dev/null 2>&1; then echo "Ожидался отказ: $*"; exit 1; fi
 }
+# Моделируем регистрацию ядра без изменения binfmt_misc станции.
+mkdir binfmt
+reject check_arm64_binfmt binfmt
+echo enabled >binfmt/status
+reject check_arm64_binfmt binfmt
+printf 'enabled\nflags: POC\n' >binfmt/qemu-aarch64
+if check_arm64_binfmt binfmt 2>hint.log; then exit 1; fi
+grep -Fq 'sudo systemctl restart systemd-binfmt' hint.log
+grep -Fq 'qemu-user-static' hint.log
+for flags in POF OCPF; do
+    printf 'enabled\nflags: %s\n' "$flags" >binfmt/qemu-aarch64
+    check_arm64_binfmt binfmt
+done
+printf 'disabled\nflags: OCPF\n' >binfmt/qemu-aarch64
+reject check_arm64_binfmt binfmt
+echo disabled >binfmt/status
+printf 'enabled\nflags: OCPF\n' >binfmt/qemu-aarch64
+reject check_arm64_binfmt binfmt
 # Проверяем только чтение ответа, без обращения к устройствам.
 confirm_erase /dev/test <<<"ERASE /dev/test" >/dev/null
 confirm_erase /dev/test <<<$'ERASE\nERASE /dev/test' >/dev/null
